@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <base href="https://jsdelivr.net">
+  <title>Clover Pit</title>
+  <style>
+    html, body, #unity-container, #unity-canvas {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+    }
+  </style>
+</head>
+<body>
+  <div id="unity-container">
+    <canvas id="unity-canvas"></canvas>
+  </div>
+  <script>
+    const buildUrl = "https://jsdelivr.netBuild";
+    const loaderUrl = buildUrl + "/clover-pit.loader.js";
+    const config = {
+      dataUrl: buildUrl + "/clover-pit.data.unityweb",
+      frameworkUrl: buildUrl + "/clover-pit.framework.js.unityweb",
+      codeUrl: buildUrl + "/clover-pit.wasm.unityweb",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "Lollipop",
+      productName: "Clover Pit",
+      productVersion: "1.0"
+    };
+    const script = document.createElement("script");
+    script.src = loaderUrl;
+    script.onload = () => {
+      createUnityInstance(document.querySelector("#unity-canvas"), config);
+    };
+    document.body.appendChild(script);
+  </script>
+</body>
+</html>
