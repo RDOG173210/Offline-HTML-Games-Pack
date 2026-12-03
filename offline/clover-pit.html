@@ -3,24 +3,31 @@
 <head>
   <meta charset="UTF-8">
   <title>Clover Pit</title>
-  <style>
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #000;
-    }
-    iframe {
-      width: 100%;
-      height: 100%;
-      border: none;
-      display: block;
-    }
-  </style>
 </head>
-<body>
-  <iframe src="https://github.io" allowfullscreen></iframe>
+<body style="margin:0; background:#000; color:#fff; font-family:sans-serif; display:flex; align-items:center; justify-content:center; height:100vh;">
+  <div id="status">Loading Clover Pit...</div>
+  <script>
+    const cdnBase = "https://jsdelivr.net";
+    fetch(cdnBase + "index.html")
+      .then(res => {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.text();
+      })
+      .then(html => {
+        // Rewrite relative Build/ and TemplateData/ fetches to jsDelivr CDN
+        const patched = html
+          .replace("<head>", `<head><base href="${cdnBase}">`)
+          .replaceAll('"Build/', `"${cdnBase}Build/`)
+          .replaceAll("'Build/", `'${cdnBase}Build/`)
+          .replaceAll('"TemplateData/', `"${cdnBase}TemplateData/`)
+          .replaceAll("'TemplateData/", `'${cdnBase}TemplateData/`);
+        document.open();
+        document.write(patched);
+        document.close();
+      })
+      .catch(err => {
+        document.getElementById("status").innerText = "Error: " + err.message;
+      });
+  </script>
 </body>
 </html>
