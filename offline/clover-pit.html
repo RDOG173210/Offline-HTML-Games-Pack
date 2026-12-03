@@ -1,14 +1,13 @@
 <!DOCTYPE html>
 <html lang="en-us">
   <head>
-    <base href="https://jsdelivr.net">
     <meta charset="utf-8">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
     <title>Unity Web Player | CloverPit</title>
-    <link rel="shortcut icon" href="TemplateData/favicon.ico">
-    <link rel="stylesheet" href="TemplateData/style.css">
+    <link rel="shortcut icon" href="https://githubusercontent.com">
+    <link rel="stylesheet" href="https://githubusercontent.com">
   </head>
-  <body>
+  <body style="margin:0; padding:0; background:#000; overflow:hidden;">
     <div id="loading-text"
     style="color: white; font-size: 48px; font-family: cursive; text-align: center; margin-top: 20px;"> LOADING...
   </div>
@@ -23,20 +22,18 @@
       <div id="unity-warning"> </div>
     </div>
     <script>
+      const BASE_URL = "https://githubusercontent.com";
       var loadingText = document.querySelector("#loading-text");
-      let totalBytes = 0;
       let loadedBytes = 0;
 
       async function fetchWithProgress(url) {
         const response = await fetch(url);
+        if (!response.ok) throw new Error("Failed to load " + url);
         const reader = response.body.getReader();
         let chunks = [];
         let received = 0;
         while (true) {
-          const {
-            done,
-            value
-          } = await reader.read();
+          const { done, value } = await reader.read();
           if (done) break;
           received += value.length;
           loadedBytes += value.length;
@@ -54,7 +51,7 @@
         return fullBuffer.buffer;
       }
 
-      async function mergeFiles(fileParts, cacheKey) {
+      async function mergeFiles(fileParts) {
         const buffers = await Promise.all(
           fileParts.map(part => fetchWithProgress(part))
         );
@@ -65,61 +62,61 @@
       function getParts(file, start, end) {
         let parts = [];
         for (let i = start; i <= end; i++) {
-          parts.push(file + ".part" + i);
+          parts.push(BASE_URL + file + ".part" + i);
         }
         return parts;
       }
 
       (async () => {
-        const [dataUrl, wasmUrl] = await Promise.all([
-          mergeFiles(getParts("Build/CloverPit.data", 1, 3), "CloverPit.data"),
-          mergeFiles(getParts("Build/CloverPit.wasm", 1, 3), "CloverPit.wasm"),
-        ]);
+        try {
+          const [dataUrl, wasmUrl] = await Promise.all([
+            mergeFiles(getParts("Build/CloverPit.data", 1, 3)),
+            mergeFiles(getParts("Build/CloverPit.wasm", 1, 3)),
+          ]);
 
-        var container = document.querySelector("#unity-container");
-        var canvas = document.querySelector("#unity-canvas");
-        var loadingBar = document.querySelector("#unity-loading-bar");
-        var progressBarFull = document.querySelector("#unity-progress-bar-full");
-        var warningBanner = document.querySelector("#unity-warning");
+          var canvas = document.querySelector("#unity-canvas");
+          var loadingBar = document.querySelector("#unity-loading-bar");
+          var progressBarFull = document.querySelector("#unity-progress-bar-full");
 
-        function unityShowBanner(msg, type) {
+          function unityShowBanner(msg, type) {}
+
+          var buildUrl = BASE_URL + "Build";
+          var loaderUrl = buildUrl + "/CloverPit.loader.js";
+          var config = {
+            arguments: [],
+            dataUrl: dataUrl,
+            frameworkUrl: buildUrl + "/CloverPit.framework.js",
+            codeUrl: wasmUrl,
+            streamingAssetsUrl: BASE_URL + "StreamingAssets",
+            companyName: "Panik Arcade",
+            productName: "CloverPit",
+            productVersion: "1.3",
+            showBanner: unityShowBanner,
+          };
+
+          loadingBar.style.display = "block";
+
+          // Fetch loader script as text and run it via Blob to avoid raw.githubusercontent MIME blocks
+          const loaderResponse = await fetch(loaderUrl);
+          const loaderCode = await loaderResponse.text();
+          const loaderBlob = new Blob([loaderCode], { type: "application/javascript" });
+          var script = document.createElement("script");
+          script.src = URL.createObjectURL(loaderBlob);
+
+          script.onload = () => {
+            createUnityInstance(canvas, config, (progress) => {
+              progressBarFull.style.width = 100 * progress + "%";
+            }).then((unityInstance) => {
+              loadingBar.style.display = "none";
+              loadingText.style.display = "none";
+            }).catch((message) => {
+              loadingText.textContent = "UNITY ERROR: " + message;
+            });
+          };
+          document.body.appendChild(script);
+        } catch (err) {
+          loadingText.textContent = "ERROR: " + err.message;
         }
-
-        var buildUrl = "Build";
-        var loaderUrl = buildUrl + "/CloverPit.loader.js";
-        var config = {
-          arguments: [],
-          dataUrl: dataUrl,
-          frameworkUrl: buildUrl + "/CloverPit.framework.js",
-          codeUrl: wasmUrl,
-          streamingAssetsUrl: "StreamingAssets",
-          companyName: "Panik Arcade",
-          productName: "CloverPit",
-          productVersion: "1.3",
-          showBanner: unityShowBanner,
-        };
-
-        if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
-          var meta = document.createElement('meta');
-          meta.name = 'viewport';
-          meta.content = 'width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes';
-          document.getElementsByTagName('head')[0].appendChild(meta);
-        }
-
-        loadingBar.style.display = "block";
-
-        var script = document.createElement("script");
-        script.src = loaderUrl;
-        script.onload = () => {
-          createUnityInstance(canvas, config, (progress) => {
-            progressBarFull.style.width = 100 * progress + "%";
-          }).then((unityInstance) => {
-            loadingBar.style.display = "none";
-            loadingText.style.display = "none";
-          }).catch((message) => {
-          });
-        };
-        document.body.appendChild(script);
       })();
     </script>
   </body>
