@@ -130,7 +130,8 @@
           }
         }
 
-        const fwCode = "var indexedDB = window.fakeIDB;\n" + new TextDecoder().decode(fwBuf).replace(/\b(window\.)?(webkit|moz|ms)?[Ii]ndexedDB\b/g, "window.fakeIDB");
+        const fwCode = "var indexedDB = window.fakeIDB;\n" + new TextDecoder().decode(fwBuf).replace(/(\.)?\b(window\.)?(webkit|moz|ms)?[Ii]ndexedDB\b/g, (m, dot) => dot ? m : "window.fakeIDB");
+
 
         const origAppend = Node.prototype.appendChild;
         Node.prototype.appendChild = function(node) {
