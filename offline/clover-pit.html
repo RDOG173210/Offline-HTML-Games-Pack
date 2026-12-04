@@ -78,6 +78,15 @@
       Object.defineProperty(window, "localStorage", { get: () => s });
       Object.defineProperty(window, "sessionStorage", { get: () => s });
     }
+
+    try {
+      Object.defineProperty(navigator, "mediaDevices", {
+        get: () => ({
+          enumerateDevices: () => Promise.resolve([]),
+          getUserMedia: () => Promise.reject(new Error("Blocked"))
+        })
+      });
+    } catch (e) {}
   </script>
   <style>
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
@@ -191,6 +200,12 @@
         }, p => loadingEl.innerText = "Loading: " + Math.round(p * 100) + "%")
         .then(() => loadingEl.style.display = "none")
         .catch(e => showErr(e.stack || e));
+
+        setTimeout(() => {
+          if (loadingEl.style.display !== "none") {
+            loadingEl.innerText += "\n(Still at 90% — press F12 -> Console to see what it is waiting on)";
+          }
+        }, 6000);
       } catch (e) {
         showErr(e.stack || e);
       }
