@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>Clover Pit</title>
   <script>
-    // Patch document.URL and window.URL so Unity never crashes on about:srcdoc
+    // Patch document.URL and window.URL so Unity never crashes on about:srcdoc or data: bases
     try {
       Object.defineProperty(document, "URL", { get: () => "https://clover.local" });
       Object.defineProperty(document, "documentURI", { get: () => "https://clover.local" });
@@ -12,10 +12,18 @@
 
     const OrigURL = window.URL;
     window.URL = function(url, base) {
-      if (typeof base === "string" && (base.startsWith("about:") || base === "null")) {
-        base = "https://clover.local";
+      const urlStr = String(url);
+      if (base !== undefined) {
+        const baseStr = String(base);
+        if (!baseStr.startsWith("http://") && !baseStr.startsWith("https://")) {
+          return new OrigURL(urlStr, "https://clover.local");
+        }
+        return new OrigURL(urlStr, baseStr);
       }
-      return base !== undefined ? new OrigURL(url, base) : new OrigURL(url);
+      if (!urlStr.includes(":")) {
+        return new OrigURL(urlStr, "https://clover.local");
+      }
+      return new OrigURL(urlStr);
     };
     window.URL.prototype = OrigURL.prototype;
     window.URL.createObjectURL = OrigURL.createObjectURL.bind(OrigURL);
@@ -78,6 +86,7 @@
           "https://clover.local": { buf: wasmBuf, type: "application/wasm" }
         };
 
+        // Intercept fetch()
         const origFetch = window.fetch.bind(window);
         window.fetch = function(resource, init) {
           const url = typeof resource === "string" ? resource : (resource && resource.url);
@@ -88,6 +97,34 @@
             }));
           }
           return origFetch(resource, init);
+        };
+
+        // Intercept XMLHttpRequest backup
+        const OrigXHR = window.XMLHttpRequest;
+        window.XMLHttpRequest = function() {
+          const xhr = new OrigXHR();
+          const origOpen = xhr.open;
+          xhr.open = function(method, url) {
+            this._memFile = memFiles[String(url)];
+            return origOpen.apply(this, arguments);
+          };
+          const origSend = xhr.send;
+          xhr.send = function() {
+            if (this._memFile) {
+              const file = this._memFile;
+              Object.defineProperty(this, "status", { get: () => 200 });
+              Object.defineProperty(this, "readyState", { get: () => 4 });
+              Object.defineProperty(this, "response", { get: () => file.buf });
+              setTimeout(() => {
+                if (this.onprogress) this.onprogress({ loaded: file.buf.byteLength, total: file.buf.byteLength, lengthComputable: true });
+                if (this.onload) this.onload();
+                if (this.onreadystatechange) this.onreadystatechange();
+              }, 10);
+              return;
+            }
+            return origSend.apply(this, arguments);
+          };
+          return xhr;
         };
 
         const config = {
