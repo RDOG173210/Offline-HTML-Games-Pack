@@ -3,6 +3,24 @@
 <head>
   <meta charset="utf-8">
   <title>Clover Pit</title>
+  <script>
+    // Patch document.URL and window.URL so Unity never crashes on about:srcdoc
+    try {
+      Object.defineProperty(document, "URL", { get: () => "https://clover.local" });
+      Object.defineProperty(document, "documentURI", { get: () => "https://clover.local" });
+    } catch (e) {}
+
+    const OrigURL = window.URL;
+    window.URL = function(url, base) {
+      if (typeof base === "string" && (base.startsWith("about:") || base === "null")) {
+        base = "https://clover.local";
+      }
+      return base !== undefined ? new OrigURL(url, base) : new OrigURL(url);
+    };
+    window.URL.prototype = OrigURL.prototype;
+    window.URL.createObjectURL = OrigURL.createObjectURL.bind(OrigURL);
+    window.URL.revokeObjectURL = OrigURL.revokeObjectURL.bind(OrigURL);
+  </script>
   <style>
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
     #unity-canvas { width: 100%; height: 100%; display: block; }
@@ -55,7 +73,6 @@
           gzB64ToBuffer(wasmB64)
         ]);
 
-        // Intercept Unity's fetch() and XHR calls so srcdoc null-origin never blocks them
         const memFiles = {
           "https://clover.local": { buf: dataBuf, type: "application/octet-stream" },
           "https://clover.local": { buf: wasmBuf, type: "application/wasm" }
