@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>Clover Pit</title>
   <script>
-    // Patch document.URL and window.URL so Unity never crashes on about:srcdoc or data: bases
+    // 1. Patch document.URL and window.URL so Unity never fails on about:srcdoc
     try {
       Object.defineProperty(document, "URL", { get: () => "https://clover.local" });
       Object.defineProperty(document, "documentURI", { get: () => "https://clover.local" });
@@ -12,18 +12,18 @@
 
     const OrigURL = window.URL;
     window.URL = function(url, base) {
-      const urlStr = String(url);
-      if (base !== undefined) {
-        const baseStr = String(base);
-        if (!baseStr.startsWith("http://") && !baseStr.startsWith("https://")) {
-          return new OrigURL(urlStr, "https://clover.local");
+      try {
+        if (base !== undefined) {
+          const b = String(base);
+          if (!b.startsWith("http://") && !b.startsWith("https://")) {
+            return new OrigURL(String(url), "https://clover.local");
+          }
+          return new OrigURL(String(url), b);
         }
-        return new OrigURL(urlStr, baseStr);
+        return new OrigURL(String(url));
+      } catch (err) {
+        return new OrigURL(String(url).replace(/^[^:]+:/, ""), "https://clover.local");
       }
-      if (!urlStr.includes(":")) {
-        return new OrigURL(urlStr, "https://clover.local");
-      }
-      return new OrigURL(urlStr);
     };
     window.URL.prototype = OrigURL.prototype;
     window.URL.createObjectURL = OrigURL.createObjectURL.bind(OrigURL);
@@ -32,7 +32,7 @@
   <style>
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
     #unity-canvas { width: 100%; height: 100%; display: block; }
-    #loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #fff; font-family: sans-serif; }
+    #loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #fff; font-family: sans-serif; white-space: pre-wrap; text-align: center; }
   </style>
 </head>
 <body>
@@ -56,16 +56,6 @@
       return await new Response(stream).arrayBuffer();
     }
 
-    function bufferToDataUrl(buf, mime) {
-      const bytes = new Uint8Array(buf);
-      let binary = "";
-      const chunk = 0x8000;
-      for (let i = 0; i < bytes.length; i += chunk) {
-        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-      }
-      return "data:" + mime + ";base64," + btoa(binary);
-    }
-
     (async () => {
       try {
         if (!window.CLOVER_PARTS || window.CLOVER_PARTS.length === 0) {
@@ -81,12 +71,27 @@
           gzB64ToBuffer(wasmB64)
         ]);
 
+        const fwCode = new TextDecoder("utf-8").decode(fwBuf);
+
+        // 2. Intercept Unity's <script> load for framework.js (avoids data: URLs completely)
+        const origAppendChild = Node.prototype.appendChild;
+        Node.prototype.appendChild = function(node) {
+          if (node && node.tagName === "SCRIPT" && node.src === "https://clover.local") {
+            const inlineScript = document.createElement("script");
+            inlineScript.textContent = fwCode;
+            origAppendChild.call(this, inlineScript);
+            setTimeout(() => { if (node.onload) node.onload(); }, 0);
+            return node;
+          }
+          return origAppendChild.apply(this, arguments);
+        };
+
+        // 3. Intercept fetch() & XHR for .data and .wasm
         const memFiles = {
           "https://clover.local": { buf: dataBuf, type: "application/octet-stream" },
           "https://clover.local": { buf: wasmBuf, type: "application/wasm" }
         };
 
-        // Intercept fetch()
         const origFetch = window.fetch.bind(window);
         window.fetch = function(resource, init) {
           const url = typeof resource === "string" ? resource : (resource && resource.url);
@@ -99,7 +104,6 @@
           return origFetch(resource, init);
         };
 
-        // Intercept XMLHttpRequest backup
         const OrigXHR = window.XMLHttpRequest;
         window.XMLHttpRequest = function() {
           const xhr = new OrigXHR();
@@ -129,7 +133,7 @@
 
         const config = {
           dataUrl: "https://clover.local",
-          frameworkUrl: bufferToDataUrl(fwBuf, "application/javascript"),
+          frameworkUrl: "https://clover.local",
           codeUrl: "https://clover.local",
           streamingAssetsUrl: "https://clover.local",
           companyName: "DefaultCompany",
@@ -142,10 +146,10 @@
         }).then(() => {
           document.querySelector("#loading").style.display = "none";
         }).catch((err) => {
-          document.querySelector("#loading").innerText = "Error: " + err;
+          document.querySelector("#loading").innerText = "Error: " + (err && err.stack ? err.stack : err);
         });
       } catch (e) {
-        document.querySelector("#loading").innerText = "Error: " + e;
+        document.querySelector("#loading").innerText = "Error: " + (e && e.stack ? e.stack : e);
       }
     })();
   </script>
