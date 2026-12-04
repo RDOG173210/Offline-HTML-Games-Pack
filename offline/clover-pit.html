@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <title>Clover Pit</title>
   <script>
+    // 1. Patch document.URL and window.URL for about:srcdoc
     try {
       Object.defineProperty(document, "URL", { get: () => "https://clover.local" });
       Object.defineProperty(document, "documentURI", { get: () => "https://clover.local" });
@@ -27,11 +28,28 @@
     window.URL.prototype = OrigURL.prototype;
     window.URL.createObjectURL = OrigURL.createObjectURL.bind(OrigURL);
     window.URL.revokeObjectURL = OrigURL.revokeObjectURL.bind(OrigURL);
+
+    // 2. Safe in-memory storage fallback so Unity never stalls at 90% on srcdoc SecurityErrors
+    try {
+      const test = window.localStorage.length;
+    } catch (e) {
+      const memStore = {};
+      const fakeStorage = {
+        getItem: k => (k in memStore ? memStore[k] : null),
+        setItem: (k, v) => { memStore[k] = String(v); },
+        removeItem: k => { delete memStore[k]; },
+        clear: () => { for (const k in memStore) delete memStore[k]; },
+        key: i => Object.keys(memStore)[i] || null,
+        get length() { return Object.keys(memStore).length; }
+      };
+      Object.defineProperty(window, "localStorage", { get: () => fakeStorage });
+      Object.defineProperty(window, "sessionStorage", { get: () => fakeStorage });
+    }
   </script>
   <style>
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
     #unity-canvas { width: 100%; height: 100%; display: block; }
-    #loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #fff; font-family: sans-serif; white-space: pre-wrap; text-align: center; }
+    #loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #fff; font-family: sans-serif; white-space: pre-wrap; text-align: center; max-width: 80%; }
   </style>
 </head>
 <body>
@@ -46,6 +64,16 @@
   <!-- CLOVER_INJECT:3 -->
 
   <script>
+    // Surface any silent 90% runtime/console errors directly on screen
+    const loadingEl = document.querySelector("#loading");
+    const origErr = console.error;
+    console.error = function(...args) {
+      origErr.apply(console, args);
+      if (loadingEl && loadingEl.style.display !== "none") {
+        loadingEl.innerText = "90% Stall Error:\n" + args.join(" ");
+      }
+    };
+
     async function gzB64ToBuffer(b64) {
       const bin = atob(b64);
       const arr = new Uint8Array(bin.length);
@@ -139,14 +167,14 @@
         };
 
         createUnityInstance(document.querySelector("#unity-canvas"), config, (progress) => {
-          document.querySelector("#loading").innerText = "Loading: " + Math.round(progress * 100) + "%";
+          loadingEl.innerText = "Loading: " + Math.round(progress * 100) + "%";
         }).then(() => {
-          document.querySelector("#loading").style.display = "none";
+          loadingEl.style.display = "none";
         }).catch((err) => {
-          document.querySelector("#loading").innerText = "Error: " + (err && err.stack ? err.stack : err);
+          loadingEl.innerText = "Error: " + (err && err.stack ? err.stack : err);
         });
       } catch (e) {
-        document.querySelector("#loading").innerText = "Error: " + (e && e.stack ? e.stack : e);
+        loadingEl.innerText = "Error: " + (e && e.stack ? e.stack : e);
       }
     })();
   </script>
