@@ -55,7 +55,7 @@
           gzB64ToBuffer(wasmB64)
         ]);
 
-        // Intercept Unity's fetch() calls so srcdoc null-origin never blocks blob: URLs
+        // Intercept Unity's fetch() and XHR calls so srcdoc null-origin never blocks them
         const memFiles = {
           "https://clover.local": { buf: dataBuf, type: "application/octet-stream" },
           "https://clover.local": { buf: wasmBuf, type: "application/wasm" }
@@ -77,7 +77,7 @@
           dataUrl: "https://clover.local",
           frameworkUrl: bufferToDataUrl(fwBuf, "application/javascript"),
           codeUrl: "https://clover.local",
-          streamingAssetsUrl: "StreamingAssets",
+          streamingAssetsUrl: "https://clover.local",
           companyName: "DefaultCompany",
           productName: "Clover Pit",
           productVersion: "1.0"
