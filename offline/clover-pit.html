@@ -22,13 +22,20 @@ const gzBuf = async b => new Response(new Blob([Uint8Array.from(atob(b), c => c.
     const fwCode = new TextDecoder().decode(fwBuf);
     const origAppend = Node.prototype.appendChild;
     Node.prototype.appendChild = function(node) {
-      if (node && node.tagName === "SCRIPT" && node.src === "https://clover.localgame.framework.js") {
+      if (node && node.tagName === "SCRIPT" && String(node.src).includes("game.framework.js")) {
         const s = document.createElement("script"); s.textContent = fwCode; origAppend.call(this, s);
         setTimeout(() => node.onload && node.onload(), 0); return node;
       }
       return origAppend.apply(this, arguments);
     };
-    const getFile = u => mem[String(u).split("?")[0]] || null;
+    const getFile = u => {
+      const clean = String(u || "").split("?")[0];
+      if (mem[clean]) return mem[clean];
+      if (clean.endsWith(".wasm")) return mem["https://clover.local"];
+      if (clean.endsWith(".data")) return mem["https://clover.local"];
+      if (clean === "https://clover.local" || clean === "https://clover.local") return { buf: new ArrayBuffer(0), type: "application/octet-stream" };
+      return null;
+    };
     const origFetch = window.fetch.bind(window);
     window.fetch = (r, i) => { const f = getFile(typeof r === "string" ? r : r?.url); return f ? Promise.resolve(new Response(f.buf, { status: 200, headers: { "Content-Type": f.type } })) : origFetch(r, i); };
     const OrigXHR = window.XMLHttpRequest;
@@ -48,6 +55,7 @@ const gzBuf = async b => new Response(new Blob([Uint8Array.from(atob(b), c => c.
     createUnityInstance(document.querySelector("#unity-canvas"), {
       dataUrl: "https://clover.local", frameworkUrl: "https://clover.localgame.framework.js",
       codeUrl: "https://clover.local", streamingAssetsUrl: "https://clover.localStreamingAssets",
+      locateFile: f => f.endsWith(".wasm") ? "https://clover.local" : (f.endsWith(".data") ? "https://clover.local" : "https://clover.local" + f),
       companyName: "DefaultCompany", productName: "Clover Pit", productVersion: "1.0"
     }, p => loadingEl.innerText = "Loading: " + Math.round(p * 100) + "%")
     .then(() => loadingEl.style.display = "none").catch(e => loadingEl.innerText = "Error: " + (e.stack || e));
