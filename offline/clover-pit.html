@@ -21,14 +21,23 @@
   <!-- CLOVER_INJECT:3 -->
 
   <script>
-    async function gzB64ToBlobUrl(b64, mime) {
+    async function gzB64ToBuffer(b64) {
       const bin = atob(b64);
       const arr = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
       const ds = new DecompressionStream("gzip");
       const stream = new Blob([arr]).stream().pipeThrough(ds);
-      const decompressed = await new Response(stream).arrayBuffer();
-      return URL.createObjectURL(new Blob([decompressed], { type: mime }));
+      return await new Response(stream).arrayBuffer();
+    }
+
+    function bufferToDataUrl(buf, mime) {
+      const bytes = new Uint8Array(buf);
+      let binary = "";
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+      }
+      return "data:" + mime + ";base64," + btoa(binary);
     }
 
     (async () => {
@@ -40,16 +49,34 @@
         const [fwB64, dataB64, wasmB64] = window.CLOVER_PARTS.join("").split("|");
         window.CLOVER_PARTS = null;
 
-        const [dataUrl, frameworkUrl, codeUrl] = await Promise.all([
-          gzB64ToBlobUrl(dataB64, "application/octet-stream"),
-          gzB64ToBlobUrl(fwB64, "application/javascript"),
-          gzB64ToBlobUrl(wasmB64, "application/wasm")
+        const [dataBuf, fwBuf, wasmBuf] = await Promise.all([
+          gzB64ToBuffer(dataB64),
+          gzB64ToBuffer(fwB64),
+          gzB64ToBuffer(wasmB64)
         ]);
 
+        // Intercept Unity's fetch() calls so srcdoc null-origin never blocks blob: URLs
+        const memFiles = {
+          "https://clover.local": { buf: dataBuf, type: "application/octet-stream" },
+          "https://clover.local": { buf: wasmBuf, type: "application/wasm" }
+        };
+
+        const origFetch = window.fetch.bind(window);
+        window.fetch = function(resource, init) {
+          const url = typeof resource === "string" ? resource : (resource && resource.url);
+          if (memFiles[url]) {
+            return Promise.resolve(new Response(memFiles[url].buf, {
+              status: 200,
+              headers: { "Content-Type": memFiles[url].type }
+            }));
+          }
+          return origFetch(resource, init);
+        };
+
         const config = {
-          dataUrl,
-          frameworkUrl,
-          codeUrl,
+          dataUrl: "https://clover.local",
+          frameworkUrl: bufferToDataUrl(fwBuf, "application/javascript"),
+          codeUrl: "https://clover.local",
           streamingAssetsUrl: "StreamingAssets",
           companyName: "DefaultCompany",
           productName: "Clover Pit",
