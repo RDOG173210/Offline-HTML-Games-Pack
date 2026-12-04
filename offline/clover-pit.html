@@ -4,7 +4,6 @@
   <meta charset="utf-8">
   <title>Clover Pit</title>
   <script>
-    // 1. Patch document.URL and window.URL so Unity never fails on about:srcdoc
     try {
       Object.defineProperty(document, "URL", { get: () => "https://clover.local" });
       Object.defineProperty(document, "documentURI", { get: () => "https://clover.local" });
@@ -73,7 +72,6 @@
 
         const fwCode = new TextDecoder("utf-8").decode(fwBuf);
 
-        // 2. Intercept Unity's <script> load for framework.js (avoids data: URLs completely)
         const origAppendChild = Node.prototype.appendChild;
         Node.prototype.appendChild = function(node) {
           if (node && node.tagName === "SCRIPT" && node.src === "https://clover.local") {
@@ -86,7 +84,6 @@
           return origAppendChild.apply(this, arguments);
         };
 
-        // 3. Intercept fetch() & XHR for .data and .wasm
         const memFiles = {
           "https://clover.local": { buf: dataBuf, type: "application/octet-stream" },
           "https://clover.local": { buf: wasmBuf, type: "application/wasm" }
