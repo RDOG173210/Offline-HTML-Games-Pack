@@ -1,0 +1,189 @@
+<!--
+Duck Life 8 downloaded from gn-math! at 12/04/2026
+
+https://gn-math.dev
+https://discord.gg/gn-math
+-->
+<html lang="en-us">
+  <head>
+<script>window.GAME_PARTS=new Array(4);</script>
+<!-- GAME_INJECT:duck-life-8-parts:4 -->
+<script>
+(function(){
+  const rawJson = window.GAME_PARTS ? window.GAME_PARTS.join("") : document.getElementById("p").textContent;
+  window.GAME_PARTS = null;
+  const P = JSON.parse(rawJson), C = {};
+  function decodeB85(s){const a="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%&()*+-;<=>?@^_`{|}~",m=new Uint8Array(128);for(let i=0;i<85;i++)m[a.charCodeAt(i)]=i;const f=s.length/5|0,r=s.length%5,o=new Uint8Array(f*4+(r?r-1:0));let p=0,q=0;for(let i=0;i<f;i++){let v=(((m[s.charCodeAt(p)]*85+m[s.charCodeAt(p+1)])*85+m[s.charCodeAt(p+2)])*85+m[s.charCodeAt(p+3)])*85+m[s.charCodeAt(p+4)];p+=5;o[q++]=v>>>24&255;o[q++]=v>>>16&255;o[q++]=v>>>8&255;o[q++]=v&255}if(r){let v=0;for(let i=0;i<r;i++)v=v*85+m[s.charCodeAt(p+i)];for(let i=r;i<5;i++)v=v*85+84;if(r>=2)o[q++]=v>>>24&255;if(r>=3)o[q++]=v>>>16&255;if(r>=4)o[q++]=v>>>8&255}return o}
+  const getBuf=async u=>{if(!C[u])C[u]=await new Response(new Blob([decodeB85(P[u])]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();return C[u]};
+
+  // Intercept packed files AND return instant empty 200 for any other external http(s) URL so school filters never hang
+  const of=window.fetch.bind(window);
+  window.fetch=(r,i)=>{
+    const u=String(typeof r==="string"?r:r?.url||"").split("?")[0];
+    if(P[u])return getBuf(u).then(b=>new Response(b,{status:200}));
+    if(/^https?:\/\//i.test(u))return Promise.resolve(new Response(new ArrayBuffer(0),{status:200}));
+    return of(r,i);
+  };
+
+  const OX=window.XMLHttpRequest;
+  window.XMLHttpRequest=function(){
+    const x=new OX(),oo=x.open,os=x.send;
+    x.open=function(m,u){this._u=String(u||"").split("?")[0];return oo.apply(this,arguments)};
+    x.send=function(){
+      if(P[this._u]){
+        getBuf(this._u).then(b=>{
+          const t=this.responseType===""||this.responseType==="text",r=t?new TextDecoder().decode(b):b;
+          Object.defineProperties(this,{status:{get:()=>200},readyState:{get:()=>4},response:{get:()=>r}});
+          if(t)Object.defineProperty(this,"responseText",{get:()=>r});
+          this.onprogress?.({loaded:b.byteLength,total:b.byteLength,lengthComputable:true});
+          this.onload?.();this.onreadystatechange?.();
+        });
+        return;
+      }
+      if(/^https?:\/\//i.test(this._u)){
+        setTimeout(()=>{
+          Object.defineProperties(this,{status:{get:()=>200},readyState:{get:()=>4},response:{get:()=>new ArrayBuffer(0)}});
+          this.onload?.();this.onreadystatechange?.();
+        },0);
+        return;
+      }
+      return os.apply(this,arguments);
+    };
+    return x;
+  };
+
+  const oa=Node.prototype.appendChild;
+  Node.prototype.appendChild=function(nd){
+    if(nd?.tagName==="SCRIPT"&&nd.src){
+      const u=String(nd.src).split("?")[0];
+      if(P[u]){getBuf(u).then(b=>{const s=document.createElement("script");s.textContent=new TextDecoder().decode(b);oa.call(this,s);nd.onload?.()});return nd}
+      if(/^https?:\/\//i.test(u)){setTimeout(()=>nd.onload?.(),0);return nd}
+    }
+    return oa.apply(this,arguments);
+  };
+})();
+</script>
+    <script
+      async=""
+      src="https://www.googletagmanager.com/gtag/js?id=G-L7856P3VNT"
+    ></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag("js", new Date());
+      gtag("config", "G-L7856P3VNT");
+    </script>
+
+    <base href="https://cdn.jsdelivr.net/gh/web-ports/duck-8@main/" />
+    <link rel="shortcut icon" href="TemplateData/favicon.ico" />
+    <link rel="stylesheet" href="TemplateData/style.css" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #231f20;
+      }
+
+      #unity-container {
+        width: 100%;
+        height: 100%;
+        position: fixed;
+        top: 0;
+        left: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <script src="Build/UnityLoader.js"></script>
+    <div
+      id="loading-text"
+      style="
+        color: white;
+        font-size: 48px;
+        font-family: cursive;
+        text-align: center;
+        margin-top: 20px;
+      "
+    >
+      LOADING...
+    </div>
+    <div id="unity-container"></div>
+    <canvas id="unity-canvas" width="960" height="600" tabindex="-1"></canvas>
+    <div id="unity-loading-bar">
+      <div id="unity-logo"></div>
+      <div id="unity-progress-bar-empty">
+        <div id="unity-progress-bar-full"></div>
+      </div>
+    </div>
+
+    <script>
+      var loadingText = document.querySelector("#loading-text");
+      let totalBytes = 0;
+      let loadedBytes = 0;
+      async function fetchWithProgress(url) {
+        const response = await fetch(url);
+        const reader = response.body.getReader();
+        let chunks = [];
+        let received = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          received += value.length;
+          loadedBytes += value.length;
+          chunks.push(value);
+          let mbDone = (loadedBytes / (1024 * 1024)).toFixed(2);
+          let mbTotal = "178.06";
+          loadingText.textContent = `LOADING... ${mbDone} MB / ${mbTotal} MB`;
+        }
+        let fullBuffer = new Uint8Array(received);
+        let offset = 0;
+        for (let chunk of chunks) {
+          fullBuffer.set(chunk, offset);
+          offset += chunk.length;
+        }
+        return fullBuffer.buffer;
+      }
+      async function mergeFiles(fileParts, cacheKey) {
+        const buffers = await Promise.all(
+          fileParts.map((part) => fetchWithProgress(part)),
+        );
+        const mergedBlob = new Blob(buffers);
+        return URL.createObjectURL(mergedBlob);
+      }
+      function getParts(file, start, end) {
+        let parts = [];
+        for (let i = start; i <= end; i++) {
+          parts.push(file + ".part" + i);
+        }
+        return parts;
+      }
+      (async () => {
+        const [dataUrl, wasmUrl] = await Promise.all([
+          mergeFiles(
+            getParts("Build/dl8.data.unityweb", 1, 8),
+            "dl8.data.unityweb",
+          ),
+          mergeFiles(
+            getParts("Build/dl8.wasm.code.unityweb", 1, 2),
+            "dl8.wasm.code.unityweb",
+          ),
+        ]);
+        const originalOpen = XMLHttpRequest.prototype.open;
+        XMLHttpRequest.prototype.open = function (method, url, ...rest) {
+          if (url.includes("dl8.data.unityweb")) {
+            url = dataUrl;
+          } else if (url.includes("dl8.wasm.code.unityweb")) {
+            url = wasmUrl;
+          }
+          return originalOpen.call(this, method, url, ...rest);
+        };
+        UnityLoader.instantiate("unity-container", "Build/dl8.json");
+      })();
+    </script>
+  </body>
+</html>
