@@ -6,8 +6,8 @@ https://discord.gg/gn-math
 -->
 <html lang="en-us">
   <head>
-<script>window.GAME_PARTS=new Array(8);</script>
-<!-- GAME_INJECT:duck-life-8-parts:8 -->
+<script>window.GAME_PARTS=new Array(4);</script>
+<!-- GAME_INJECT:duck-life-8-parts:4 -->
 <script>
 (function(){
   const rawJson = window.GAME_PARTS ? window.GAME_PARTS.join("") : document.getElementById("p").textContent;
@@ -32,30 +32,41 @@ https://discord.gg/gn-math
     return of(r,i);
   };
 
-  const OX=window.XMLHttpRequest;
-  window.XMLHttpRequest=function(){
-    const x=new OX(),oo=x.open,os=x.send;
-    x.open=function(m,u){this._u=u;return oo.apply(this,arguments)};
-    x.send=function(){
-      if(String(this._u||"").startsWith("blob:"))return os.apply(this,arguments);
-      const k=findKey(this._u);
-      if(k){
-        getBuf(k).then(b=>{
-          const t=this.responseType===""||this.responseType==="text",r=t?new TextDecoder().decode(b):b;
-          Object.defineProperties(this,{status:{get:()=>200},readyState:{get:()=>4},response:{get:()=>r}});
-          if(t)Object.defineProperty(this,"responseText",{get:()=>r});
-          this.onprogress?.({loaded:b.byteLength,total:b.byteLength,lengthComputable:true});
-          this.onload?.();this.onreadystatechange?.();
+  // Patch XMLHttpRequest.prototype directly so page scripts wrapping open() still hit our memory files
+  const origOpen = XMLHttpRequest.prototype.open;
+  const origSend = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open = function(m, u) {
+    this._rawUrl = String(u || "");
+    return origOpen.apply(this, arguments);
+  };
+  XMLHttpRequest.prototype.send = function() {
+    if (this._rawUrl.startsWith("blob:")) return origSend.apply(this, arguments);
+    const k = findKey(this._rawUrl);
+    if (k) {
+      getBuf(k).then(b => {
+        const isText = this.responseType === "" || this.responseType === "text";
+        const resp = isText ? new TextDecoder().decode(b) : b;
+        Object.defineProperties(this, {
+          status: { get: () => 200 },
+          readyState: { get: () => 4 },
+          responseURL: { get: () => "https://clover.local" + k },
+          response: { get: () => resp }
         });
-        return;
-      }
-      if(/^https?:\/\//i.test(String(this._u||""))){
-        setTimeout(()=>{Object.defineProperties(this,{status:{get:()=>200},readyState:{get:()=>4},response:{get:()=>new ArrayBuffer(0)}});this.onload?.();this.onreadystatechange?.()},0);
-        return;
-      }
-      return os.apply(this,arguments);
-    };
-    return x;
+        if (isText) Object.defineProperty(this, "responseText", { get: () => resp });
+        this.onprogress?.({ loaded: b.byteLength, total: b.byteLength, lengthComputable: true });
+        this.onload?.();
+        this.onreadystatechange?.();
+      });
+      return;
+    }
+    if (/^https?:\/\//i.test(this._rawUrl)) {
+      setTimeout(() => {
+        Object.defineProperties(this, { status: { get: () => 200 }, readyState: { get: () => 4 }, response: { get: () => new ArrayBuffer(0) } });
+        this.onload?.(); this.onreadystatechange?.();
+      }, 0);
+      return;
+    }
+    return origSend.apply(this, arguments);
   };
 
   const oa=Node.prototype.appendChild;
