@@ -1,6 +1,6 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><title>cluster-truck</title><script>(function(){
   const SK="idbfs_cluster-truck";
-  let S={}; try{S=JSON.parse(localStorage.getItem(SK)||"{}")}catch{}
+  let S={}; try{S=JSON.parse(window.__PRELOAD_UNITY_SAVE||localStorage.getItem(SK)||"{}")}catch{}
   window.addEventListener("message",e=>{if(e.data?.type==="UNITY_LOAD_SAVE"&&e.data.key===SK&&e.data.val){try{S=JSON.parse(e.data.val)}catch{}}});
   try{window.parent.postMessage({type:"UNITY_REQ_SAVE",key:SK},"*")}catch{}
   const persist=()=>{const raw=JSON.stringify(S);try{localStorage.setItem(SK,raw)}catch{}try{window.parent.postMessage({type:"UNITY_PUT_SAVE",key:SK,val:raw},"*")}catch{}};
