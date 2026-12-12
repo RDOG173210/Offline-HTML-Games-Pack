@@ -1,14 +1,52 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><title>cluster-truck</title><script>(function(){
   const SK="idbfs_cluster-truck";
-  let S={}; try{S=JSON.parse(localStorage.getItem(SK)||"{}")}catch{}
-  const persist=()=>{try{localStorage.setItem(SK,JSON.stringify(S))}catch{}};
+  let S={};
+  try{S=JSON.parse(localStorage.getItem(SK)||"{}")}catch{}
+  window.addEventListener("message",e=>{if(e.data?.type==="UNITY_LOAD_SAVE"&&e.data.key===SK&&e.data.val){try{S=JSON.parse(e.data.val)}catch{}}});
+  try{window.parent.postMessage({type:"UNITY_REQ_SAVE",key:SK},"*")}catch{}
+  const persist=()=>{
+    const raw=JSON.stringify(S);
+    try{localStorage.setItem(SK,raw)}catch{}
+    try{window.parent.postMessage({type:"UNITY_PUT_SAVE",key:SK,val:raw},"*")}catch{}
+  };
   const u2b=u=>{let s="";for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
   const b2u=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0));
   const decVal=v=>v&&v.__u8?{timestamp:new Date(v.ts||Date.now()),mode:33206,contents:b2u(v.__u8)}:v;
   const encVal=v=>v&&v.contents instanceof Uint8Array?{__u8:u2b(v.contents),ts:Date.now()}:v;
   const names={contains:()=>true,get length(){return 1},item:()=>"FILE_DATA"};
-  const mkReq=(res,tx)=>{const r={result:res,transaction:tx||null,error:null,onsuccess:null,onerror:null,onupgradeneeded:null,readyState:"done"};setTimeout(()=>{r.onupgradeneeded?.({target:r});r.onsuccess?.({target:r})},0);return r};
-  const mkTx=()=>{const tx={objectStoreNames:names,oncomplete:null,onerror:null,objectStore:()=>({get:k=>mkReq(decVal(S[k]),tx),put:(v,k)=>{S[k]=encVal(v);persist();return mkReq(k,tx)},delete:k=>{delete S[k];persist();return mkReq(undefined,tx)},clear:()=>{S={};persist();return mkReq(undefined,tx)},createIndex:()=>{},openCursor:()=>{const ks=Object.keys(S);let i=0;const r={result:null,transaction:tx,onsuccess:null};const step=()=>{if(i<ks.length){const k=ks[i++];r.result={key:k,value:decVal(S[k]),continue:()=>setTimeout(step,0)}}else r.result=null;r.onsuccess?.({target:r})};setTimeout(step,0);return r}})};setTimeout(()=>tx.oncomplete?.({target:tx}),5);return tx};
+  const mkReq=(res,tx)=>{
+    const r={result:res,transaction:tx||null,error:null,onsuccess:null,onerror:null,onupgradeneeded:null,readyState:"done"};
+    setTimeout(()=>{
+      const ev={target:r,currentTarget:r};
+      if(r.onupgradeneeded)r.onupgradeneeded.call(r,ev);
+      if(r.onsuccess)r.onsuccess.call(r,ev);
+    },15);
+    return r;
+  };
+  const mkTx=()=>{
+    const tx={
+      objectStoreNames:names,oncomplete:null,onerror:null,
+      objectStore:()=>({
+        get:k=>mkReq(decVal(S[k]),tx),
+        put:(v,k)=>{S[k]=encVal(v);persist();return mkReq(k,tx)},
+        delete:k=>{delete S[k];persist();return mkReq(undefined,tx)},
+        clear:()=>{S={};persist();return mkReq(undefined,tx)},
+        createIndex:()=>{},
+        openCursor:()=>{
+          const ks=Object.keys(S);let i=0;
+          const r={result:null,transaction:tx,onsuccess:null};
+          const step=()=>{
+            if(i<ks.length){const k=ks[i++];r.result={key:k,value:decVal(S[k]),continue:()=>setTimeout(step,0)}}
+            else r.result=null;
+            r.onsuccess?.call(r,{target:r,currentTarget:r});
+          };
+          setTimeout(step,0);return r;
+        }
+      })
+    };
+    setTimeout(()=>tx.oncomplete?.call(tx,{target:tx,currentTarget:tx}),20);
+    return tx;
+  };
   const db={objectStoreNames:names,createObjectStore:()=>mkTx().objectStore(),transaction:()=>mkTx(),close:()=>{}};
   const fidb={open:()=>mkReq(db,mkTx()),deleteDatabase:()=>{S={};persist();return mkReq()}};
   try{Object.defineProperty(window,"indexedDB",{get:()=>fidb})}catch{}
